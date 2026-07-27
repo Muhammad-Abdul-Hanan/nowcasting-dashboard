@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+xarray>=2024.10.0
+netCDF4>=1.7.0
+satpy>=0.50.0
+pyresample>=1.30.0
+matplotlib>=3.9.0
+requests>=2.32.0
+numpy>=2.0.0
+Pillow>=11.0.0
+python-multipart>=0.0.12

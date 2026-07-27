@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pakistan Weather Nowcasting</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+  <!-- Top navigation -->
+  <header class="topbar glass-panel">
+    <button id="btn-sidebar" class="icon-btn" title="Toggle panel" aria-label="Toggle panel">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="topbar-title">
+      <h1>Pakistan Weather Nowcast</h1>
+      <span class="topbar-sub">MSG-4 SEVIRI · IR Cloud-Top Temperature</span>
+    </div>
+    <form id="search-form" class="search-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search-input" type="text" placeholder="Search location…" autocomplete="off" />
+    </form>
+    <span id="search-status" class="search-status"></span>
+    <span id="utc-clock" class="utc-clock">UTC --:--</span>
+  </header>
+
+  <!-- Map canvas -->
+  <main id="map-main">
+    <div id="map"></div>
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <span>Loading frame…</span>
+    </div>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="crosshair hidden">
+      <div class="crosshair-h"></div>
+      <div class="crosshair-v"></div>
+    </div>
+
+    <!-- Hover inspector -->
+    <div id="inspector-tooltip" class="inspector-tooltip glass-panel hidden">
+      <div class="inspector-latlon">—</div>
+      <div class="inspector-temp">—</div>
+      <div class="inspector-category">Move cursor over satellite data</div>
+    </div>
+
+    <!-- Sidebar drawer -->
+    <aside id="sidebar" class="sidebar glass-panel">
+      <h2>Satellite Observation</h2>
+      <div class="layer-list">
+        <label class="layer-item active">
+          <input type="radio" name="layer" value="msg" checked />
+          <span class="layer-dot ir"></span>
+          MSG IR Cloud Top
+          <span class="badge live">LIVE</span>
+        </label>
+      </div>
+
+      <h2>WRF Model Forecast</h2>
+      <div class="layer-list">
+        <label class="layer-item">
+          <input type="radio" name="layer" value="wrf_d01" />
+          <span class="layer-dot wrf-d01"></span>
+          WRF Domain 01
+          <span class="badge model">Regional</span>
+        </label>
+        <label class="layer-item">
+          <input type="radio" name="layer" value="wrf_d02" />
+          <span class="layer-dot wrf-d02"></span>
+          WRF Domain 02
+          <span class="badge model">Hi-Res</span>
+        </label>
+      </div>
+
+      <div id="wrf-variables" class="hidden">
+        <h2>WRF Variable</h2>
+        <div class="layer-list">
+          <label class="layer-item">
+            <input type="radio" name="wrf-var" value="temp" checked />
+            <span class="layer-dot temp"></span>
+            2 m Temperature
+          </label>
+          <label class="layer-item">
+            <input type="radio" name="wrf-var" value="precip" />
+            <span class="layer-dot precip"></span>
+            Accum. Precipitation
+          </label>
+          <label class="layer-item">
+            <input type="radio" name="wrf-var" value="wind" />
+            <span class="layer-dot wind"></span>
+            10 m Wind Speed
+          </label>
+        </div>
+      </div>
+
+      <h2>Opacity</h2>
+      <div class="slider-row">
+        <input type="range" id="opacity-slider" min="20" max="100" value="80" />
+        <span id="opacity-value">80%</span>
+      </div>
+
+      <h2>Base Map</h2>
+      <select id="basemap-select" class="select-input">
+        <option value="dark" selected>Dark (CartoDB)</option>
+        <option value="light">Light (OSM)</option>
+      </select>
+
+      <h2>Quick Locations</h2>
+      <div class="preset-grid">
+        <button class="preset-btn" data-preset="0">Pakistan</button>
+        <button class="preset-btn" data-preset="1">Islamabad</button>
+        <button class="preset-btn" data-preset="2">Lahore</button>
+        <button class="preset-btn" data-preset="3">Karachi</button>
+        <button class="preset-btn" data-preset="4">North</button>
+        <button class="preset-btn" data-preset="5">Quetta</button>
+      </div>
+
+      <div id="meta-card" class="meta-card">
+        <div class="meta-row"><span>Sensor</span><strong>MSG-4 SEVIRI</strong></div>
+        <div class="meta-row"><span>Channel</span><strong>IR 10.8 µm</strong></div>
+        <div class="meta-row"><span>Cadence</span><strong>~15 min</strong></div>
+        <div class="meta-row"><span>Source</span><strong>Institutional HRIT</strong></div>
+      </div>
+    </aside>
+
+    <!-- Layer legend (floating) -->
+    <div class="legend-float glass-panel">
+      <div class="legend-title" id="legend-title">Brightness Temp (K)</div>
+      <div class="legend-body">
+        <div id="legend-gradient" class="legend-gradient"></div>
+        <div class="legend-labels">
+          <span>270</span>
+          <span>250</span>
+          <span>230</span>
+          <span>210</span>
+          <span>200</span>
+        </div>
+      </div>
+      <div class="legend-hint">Hover map to inspect</div>
+    </div>
+  </main>
+
+  <!-- Bottom timeline -->
+  <footer class="timeline-bar glass-panel">
+    <div class="timeline-controls">
+      <button id="btn-prev" class="icon-btn sm" title="Previous frame">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="19,20 9,12 19,4"/></svg>
+      </button>
+      <button id="btn-play" class="play-btn" title="Play/Pause">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+      </button>
+      <button id="btn-next" class="icon-btn sm" title="Next frame">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/></svg>
+      </button>
+    </div>
+
+    <div class="timeline-scrubber">
+      <div id="timeline-track" class="timeline-track"></div>
+      <input type="range" id="timeline-slider" min="0" max="0" value="0" step="1" />
+      <span id="live-badge" class="live-badge hidden">NOW</span>
+    </div>
+
+    <div class="timeline-meta">
+      <div id="timestamp-label" class="timestamp-label">—</div>
+      <div class="timeline-options">
+        <span id="frame-counter" class="frame-counter"></span>
+        <select id="speed-select" class="select-input sm">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="2">2.0×</option>
+        </select>
+        <label class="loop-toggle" title="Loop animation">
+          <input type="checkbox" id="loop-toggle" checked />
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </label>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="src/map.js"></script>
+</body>
+</html>

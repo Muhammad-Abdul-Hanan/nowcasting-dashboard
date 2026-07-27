@@ -1,0 +1,19 @@
+# Large raw data — not committed, see README for download instructions
+data/wrf_d01/
+data/wrf_d02/
+data/msg/
+
+# Keep the frames folder structure but ignore generated PNGs if you'd rather
+# regenerate them locally instead of committing (uncomment to exclude):
+# data/frames/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
